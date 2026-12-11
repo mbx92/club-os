@@ -521,6 +521,43 @@ const ERROR_CODES = {
     message: 'Tidak dapat menghapus aturan harga yang sudah digunakan'
   },
 
+  // Restaurant Product Category Errors
+  CATEGORY_NOT_FOUND: {
+    code: 'CATEGORY_NOT_FOUND',
+    statusCode: 404,
+    message: 'Kategori tidak ditemukan'
+  },
+  PARENT_NOT_FOUND: {
+    code: 'PARENT_NOT_FOUND',
+    statusCode: 404,
+    message: 'Kategori induk tidak ditemukan'
+  },
+  TARGET_CATEGORY_NOT_FOUND: {
+    code: 'TARGET_CATEGORY_NOT_FOUND',
+    statusCode: 404,
+    message: 'Kategori tujuan tidak ditemukan'
+  },
+  DUPLICATE_CATEGORY: {
+    code: 'DUPLICATE_CATEGORY',
+    statusCode: 409,
+    message: 'Nama kategori sudah digunakan'
+  },
+  INVALID_PARENT: {
+    code: 'INVALID_PARENT',
+    statusCode: 400,
+    message: 'Kategori induk tidak valid'
+  },
+  CATEGORY_HAS_CHILDREN: {
+    code: 'CATEGORY_HAS_CHILDREN',
+    statusCode: 400,
+    message: 'Kategori masih memiliki subkategori'
+  },
+  CATEGORY_HAS_PRODUCTS: {
+    code: 'CATEGORY_HAS_PRODUCTS',
+    statusCode: 400,
+    message: 'Kategori masih memiliki produk'
+  },
+
   // Database Backup/Restore Errors
   BACKUP_FAILED: {
     code: 'BACKUP_FAILED',
@@ -535,6 +572,17 @@ const ERROR_CODES = {
 };
 
 /**
+ * Infer an HTTP status for an error code that is not registered in ERROR_CODES
+ * @param {string} errorCode
+ * @returns {number}
+ */
+function inferStatusCode(errorCode = '') {
+  if (/NOT_FOUND$/.test(errorCode)) return 404;
+  if (/^DUPLICATE_|ALREADY_EXISTS$|^CONFLICT$/.test(errorCode)) return 409;
+  return 400;
+}
+
+/**
  * Create a standardized error response
  * @param {string} errorCode - Error code from ERROR_CODES
  * @param {string} customMessage - Optional custom message
@@ -542,11 +590,14 @@ const ERROR_CODES = {
  * @returns {Error} Error object with standardized properties
  */
 function createError(errorCode, customMessage = null, data = null) {
-  const errorDef = ERROR_CODES[errorCode];
-  
-  if (!errorDef) {
-    throw new Error(`Unknown error code: ${errorCode}`);
-  }
+  // Unknown codes must not crash the caller (that turned expected 4xx
+  // errors into generic 500 "Unknown error code" responses). Fall back to a
+  // status inferred from the code name instead.
+  const errorDef = ERROR_CODES[errorCode] || {
+    code: errorCode,
+    statusCode: inferStatusCode(errorCode),
+    message: customMessage || 'Terjadi kesalahan'
+  };
 
   const error = new Error(customMessage || errorDef.message);
   error.code = errorDef.code;

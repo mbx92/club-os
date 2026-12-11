@@ -82,12 +82,10 @@ module.exports = (sequelize, DataTypes) => {
       },
       {
         fields: ['tenantId', 'isActive', 'sortOrder']
-      },
-      {
-        fields: ['tenantId', 'name'],
-        unique: true,
-        name: 'product_categories_tenant_name_unique'
       }
+      // Name uniqueness is enforced per level (tenantId + parentId) in the
+      // controller, ignoring soft-deleted rows. A DB unique index on
+      // (tenantId, name) would block re-using the name of a deleted category.
     ]
   });
 
