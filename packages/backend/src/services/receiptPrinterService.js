@@ -114,6 +114,37 @@ const padLine = (left, right, width = 48) => {
 };
 
 /**
+ * Wrap "label: value" text to the paper width. Continuation lines are
+ * indented to start under the value, so a long value stays aligned:
+ *   Berlaku: 13 Des 2026 s/d 12 Jan 2027
+ *            pukul 22:00
+ */
+const wrapLabelValue = (prefix, value, width = 48) => {
+  const indent = ' '.repeat(prefix.length);
+  // Keep "pukul HH:MM" together so the time never splits from its label
+  const words = String(value || '').split(' ').reduce((acc, word) => {
+    if (acc.length && acc[acc.length - 1] === 'pukul') acc[acc.length - 1] += ` ${word}`;
+    else acc.push(word);
+    return acc;
+  }, []);
+  const lines = [];
+  let current = prefix;
+  let lineHasWord = false;
+  for (const word of words) {
+    const candidate = lineHasWord ? `${current} ${word}` : `${current}${word}`;
+    if (candidate.length > width && lineHasWord) {
+      lines.push(current);
+      current = `${indent}${word}`;
+    } else {
+      current = candidate;
+    }
+    lineHasWord = true;
+  }
+  lines.push(current);
+  return lines.join(COMMANDS.LINE_FEED);
+};
+
+/**
  * Build order receipt content
  */
 const buildOrderReceipt = (order, tenant, template = {}) => {
@@ -1053,7 +1084,7 @@ const buildServiceReceipt = (activeService, member, transaction, tenant, templat
   
   // Validity for all service types
   content += COMMANDS.LINE_FEED;
-  content += `${bodyTemplate.validityLabel || 'Berlaku'}: ${formatValidityLine(activeService, tenant)}` + COMMANDS.LINE_FEED;
+  content += wrapLabelValue(`${bodyTemplate.validityLabel || 'Berlaku'}: `, formatValidityLine(activeService, tenant), paperWidth) + COMMANDS.LINE_FEED;
   
   // Session info for session-based services
   if ((activeService.serviceType === 'class' || activeService.serviceType === 'personalTraining') && 
@@ -1431,7 +1462,7 @@ const buildCombinedServiceReceipt = (activeServices, member, transaction, tenant
     }
 
     if (group.sameDay || activeService.serviceType === 'membership' || activeService.startDate || activeService.endDate) {
-      content += `   ${bodyTemplate.validityLabel || 'Berlaku'}: ${formatValidityLine(activeService, tenant)}` + COMMANDS.LINE_FEED;
+      content += wrapLabelValue(`   ${bodyTemplate.validityLabel || 'Berlaku'}: `, formatValidityLine(activeService, tenant), paperWidth) + COMMANDS.LINE_FEED;
     }
 
     if (!group.sameDay && activeService.totalSessions) {
@@ -2176,11 +2207,11 @@ const buildPaymentReceipt = (transaction, tenant, template = {}) => {
     // Active service info (start/end dates, sessions)
     if (item.activeServiceId && bodyTemplate.showServiceDetails !== false) {
       if (item.startDate) {
-        content += `   Berlaku: ${formatValidityLine({
+        content += wrapLabelValue('   Berlaku: ', formatValidityLine({
           startDate: item.startDate,
           endDate: item.endDate,
           servicePlan: item.servicePlan || item.itemDetails?.servicePlan
-        }, tenant)}` + COMMANDS.LINE_FEED;
+        }, tenant), paperWidth) + COMMANDS.LINE_FEED;
       }
       if (item.totalSessions) {
         content += `   Sesi: ${item.totalSessions} sesi` + COMMANDS.LINE_FEED;
