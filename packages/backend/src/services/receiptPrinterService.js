@@ -114,13 +114,13 @@ const padLine = (left, right, width = 48) => {
 };
 
 /**
- * Wrap "label: value" text to the paper width. Continuation lines are
- * indented to start under the value, so a long value stays aligned:
+ * Wrap "label: value" text to the paper width. Continuation lines keep
+ * the label's own indent, so they line up with the label:
  *   Berlaku: 13 Des 2026 s/d 12 Jan 2027
- *            pukul 22:00
+ *   pukul 22:00
  */
 const wrapLabelValue = (prefix, value, width = 48) => {
-  const indent = ' '.repeat(prefix.length);
+  const indent = prefix.match(/^ */)[0];
   // Keep "pukul HH:MM" together so the time never splits from its label
   const words = String(value || '').split(' ').reduce((acc, word) => {
     if (acc.length && acc[acc.length - 1] === 'pukul') acc[acc.length - 1] += ` ${word}`;
